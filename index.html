@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Globe Quiz</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #060614;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      height: 100vh; width: 100vw;
+      user-select: none;
+    }
+
+    #globe-container { position: fixed; inset: 0; cursor: crosshair; }
+
+    /* ── Header ─────────────────────────────────────── */
+    #header {
+      position: fixed; top: 0; left: 0; right: 0;
+      padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+      z-index: 10;
+      background: linear-gradient(to bottom, rgba(6,6,20,0.9) 0%, transparent 100%);
+      pointer-events: none;
+    }
+    #logo { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; opacity: 0.9; }
+    #hud { display: flex; gap: 20px; font-size: 13px; color: rgba(255,255,255,0.55); }
+    #hud b { color: #fff; font-weight: 600; }
+
+    .header-btn {
+      pointer-events: all;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.7);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px; font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .header-btn.on {
+      background: rgba(99,102,241,0.3);
+      color: #a5b4fc;
+      border-color: rgba(99,102,241,0.5);
+    }
+
+    /* ── Progress bar ───────────────────────────────── */
+    #progress-bar {
+      position: fixed; top: 0; left: 0; height: 2px;
+      background: linear-gradient(90deg, #6366f1, #a78bfa);
+      transition: width 0.5s ease; z-index: 20;
+    }
+
+    /* ── Question panel ─────────────────────────────── */
+    #panel {
+      position: fixed; bottom: 0; left: 50%;
+      transform: translateX(-50%);
+      width: min(560px, 94vw);
+      background: rgba(8,8,28,0.93);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.09); border-bottom: none;
+      border-radius: 18px 18px 0 0;
+      padding: 22px 24px 28px;
+      z-index: 10;
+      transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #panel.slide-out { transform: translateX(-50%) translateY(110%); }
+
+    #category-badge {
+      display: inline-flex; align-items: center;
+      padding: 3px 10px; border-radius: 20px;
+      font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      margin-bottom: 10px;
+      border: 1px solid;
+    }
+    /* badge colors per category */
+    .badge-Capital  { background:rgba(99,102,241,0.2); color:#a5b4fc; border-color:rgba(99,102,241,0.4); }
+    .badge-City     { background:rgba(59,130,246,0.2); color:#93c5fd; border-color:rgba(59,130,246,0.4); }
+    .badge-Country  { background:rgba(34,197,94,0.2);  color:#86efac; border-color:rgba(34,197,94,0.4);  }
+    .badge-State    { background:rgba(249,115,22,0.2); color:#fdba74; border-color:rgba(249,115,22,0.4); }
+    .badge-River    { background:rgba(6,182,212,0.2);  color:#67e8f9; border-color:rgba(6,182,212,0.4);  }
+    .badge-Flag     { background:rgba(234,179,8,0.2);  color:#fde047; border-color:rgba(234,179,8,0.4);  }
+
+    #flag-img {
+      display: none;
+      position: fixed;
+      right: 28px;
+      bottom: 28px;
+      width: 260px; height: auto;
+      border-radius: 6px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.7);
+      z-index: 11;
+    }
+
+    #question-text {
+      font-size: 21px; font-weight: 600; line-height: 1.35;
+      margin-bottom: 14px;
+    }
+
+    #click-hint {
+      font-size: 12px; color: rgba(255,255,255,0.28);
+      text-align: center;
+      animation: breathe 2.4s ease-in-out infinite;
+    }
+    @keyframes breathe { 0%,100%{opacity:.3} 50%{opacity:.75} }
+
+    /* ── Result ─────────────────────────────────────── */
+    #result-area { display: none; margin-top: 14px; }
+    #result-area.visible { display: block; }
+
+    #result-row {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 17px; font-weight: 600; margin-bottom: 8px;
+    }
+    .chip {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; flex-shrink: 0;
+    }
+    .chip.ok  { background: rgba(34,197,94,0.18);  color: #4ade80; }
+    .chip.bad { background: rgba(239,68,68,0.18);  color: #f87171; }
+
+    #result-detail {
+      font-size: 13px; color: rgba(255,255,255,0.45);
+      margin-bottom: 18px; line-height: 1.5;
+    }
+
+    #next-btn {
+      width: 100%; padding: 13px;
+      background: #6366f1; color: #fff; border: none;
+      border-radius: 11px; font-size: 15px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s, transform 0.1s;
+    }
+    #next-btn:hover  { background: #4f46e5; }
+    #next-btn:active { transform: scale(0.98); }
+
+    #skip-btn {
+      display: block;
+      margin: 10px auto 0;
+      background: none;
+      border: none;
+      color: rgba(255,255,255,0.3);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 4px 8px;
+      transition: color 0.15s;
+    }
+    #skip-btn:hover { color: rgba(255,255,255,0.6); }
+
+    /* ── End / Start screen ─────────────────────────── */
+    #end-screen {
+      display: none; position: fixed; inset: 0;
+      background: rgba(6,6,20,0.9);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      z-index: 30;
+      flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; gap: 10px; padding: 24px;
+    }
+    #end-screen.visible { display: flex; }
+
+    #end-emoji  { font-size: 56px; margin-bottom: 2px; }
+    #end-title  { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; }
+    #end-sub    { font-size: 15px; color: rgba(255,255,255,0.5); max-width: 300px; }
+
+    #mode-select {
+      pointer-events: all;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.9);
+      padding: 5px 28px 5px 12px;
+      border-radius: 20px;
+      font-size: 12px; font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='rgba(255,255,255,0.5)'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    #mode-select:hover { border-color: rgba(255,255,255,0.3); background-color: rgba(255,255,255,0.12); }
+    #mode-select option { background: #0d0d28; color: #fff; }
+
+    #restart-btn {
+      padding: 13px 44px; background: #6366f1; color: #fff;
+      border: none; border-radius: 12px;
+      font-size: 16px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s;
+      margin-top: 8px;
+    }
+    #restart-btn:hover { background: #4f46e5; }
+
+    /* ── Loading ────────────────────────────────────── */
+    #loading {
+      position: fixed; inset: 0; background: #060614;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 50; gap: 16px; transition: opacity 0.6s;
+    }
+    #loading.fade { opacity: 0; pointer-events: none; }
+    #loading-spinner {
+      width: 40px; height: 40px;
+      border: 3px solid rgba(99,102,241,0.2);
+      border-top-color: #6366f1; border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading p { font-size: 14px; color: rgba(255,255,255,0.4); }
+  </style>
+</head>
+<body>
+
+  <div id="loading">
+    <div id="loading-spinner"></div>
+    <p>Loading globe…</p>
+  </div>
+
+  <div id="globe-container"></div>
+  <div id="progress-bar" style="width:0"></div>
+
+  <div id="header">
+    <div id="logo">Globe Quiz</div>
+    <select id="mode-select" onchange="changeMode(this.value)">
+      <option value="All">All</option>
+      <option value="Capital">Capitals</option>
+      <option value="City">Cities</option>
+      <option value="Country">Countries</option>
+      <option value="US State">US States</option>
+      <option value="River">Rivers</option>
+      <option value="Flag">Flags</option>
+    </select>
+    <button id="border-btn" class="header-btn" onclick="toggleBorders()">Borders: OFF</button>
+    <div id="hud">
+      <span>Score <b id="hud-score">0</b></span>
+      <span>Streak <b id="hud-streak">0</b></span>
+      <span><b id="hud-q">1</b> / <b id="hud-total">—</b></span>
+    </div>
+  </div>
+
+  <img id="flag-img" alt="flag" />
+
+  <div id="panel">
+    <div id="category-badge" class="badge-Capital">Capital</div>
+    <div id="question-text">Loading…</div>
+    <div id="click-hint">↑ click anywhere on the globe</div>
+    <button id="skip-btn" onclick="skipQuestion()">Skip</button>
+    <div id="result-area">
+      <div id="result-row">
+        <div id="chip" class="chip ok">✓</div>
+        <div id="result-main"></div>
+      </div>
+      <div id="result-detail"></div>
+      <button id="next-btn" onclick="nextQuestion()">Next Question →</button>
+    </div>
+  </div>
+
+  <div id="end-screen">
+    <div id="end-emoji"></div>
+    <div id="end-title"></div>
+    <div id="end-sub"></div>
+    <button id="restart-btn" onclick="restartQuiz()">Play Again</button>
+  </div>
+
+  <script src="https://unpkg.com/globe.gl@2/dist/globe.gl.min.js"></script>
+  <script src="https://unpkg.com/topojson-client@3/dist/topojson-client.min.js"></script>
+  <script>
+
+  // ─── All question data ────────────────────────────────────────────────────────
+  // tol = acceptance radius in km (default 300)
+  // code = ISO 3166-1 alpha-2 for flag images
+
+  const ALL_QUESTIONS = [
+
+    // ── Capitals ──────────────────────────────────────────────────────────────
+    { cat:'Capital', q:'Where is the capital of France?',             lat:48.8566,  lng:2.3522,    ans:'Paris' },
+    { cat:'Capital', q:'Where is the capital of Japan?',              lat:35.6762,  lng:139.6503,  ans:'Tokyo' },
+    { cat:'Capital', q:'Where is the capital of Brazil?',             lat:-15.7975, lng:-47.8919,  ans:'Brasília' },
+    { cat:'Capital', q:'Where is the capital of Australia?',          lat:-35.2809, lng:149.1300,  ans:'Canberra' },
+    { cat:'Capital', q:'Where is the capital of Egypt?',              lat:30.0444,  lng:31.2357,   ans:'Cairo' },
+    { cat:'Capital', q:'Where is the capital of India?',              lat:28.6139,  lng:77.2090,   ans:'New Delhi' },
+    { cat:'Capital', q:'Where is the capital of Argentina?',          lat:-34.6118, lng:-58.3960,  ans:'Buenos Aires' },
+    { cat:'Capital', q:'Where is the capital of Nigeria?',            lat:9.0579,   lng:7.4951,    ans:'Abuja' },
+    { cat:'Capital', q:'Where is the capital of Canada?',             lat:45.4215,  lng:-75.6972,  ans:'Ottawa' },
+    { cat:'Capital', q:'Where is the capital of South Korea?',        lat:37.5665,  lng:126.9780,  ans:'Seoul' },
+    { cat:'Capital', q:'Where is the capital of Mexico?',             lat:19.4326,  lng:-99.1332,  ans:'Mexico City' },
+    { cat:'Capital', q:'Where is the capital of South Africa?',       lat:-25.7461, lng:28.1881,   ans:'Pretoria' },
+    { cat:'Capital', q:'Where is the capital of Indonesia?',          lat:-6.2088,  lng:106.8456,  ans:'Jakarta' },
+    { cat:'Capital', q:'Where is the capital of Turkey?',             lat:39.9334,  lng:32.8597,   ans:'Ankara' },
+    { cat:'Capital', q:'Where is the capital of Peru?',               lat:-12.0464, lng:-77.0428,  ans:'Lima' },
+    { cat:'Capital', q:'Where is the capital of Kazakhstan?',         lat:51.1801,  lng:71.4460,   ans:'Astana' },
+    { cat:'Capital', q:'Where is the capital of New Zealand?',        lat:-41.2865, lng:174.7762,  ans:'Wellington' },
+    { cat:'Capital', q:'Where is the capital of Norway?',             lat:59.9139,  lng:10.7522,   ans:'Oslo' },
+    { cat:'Capital', q:'Where is the capital of Morocco?',            lat:34.0209,  lng:-6.8416,   ans:'Rabat' },
+    { cat:'Capital', q:'Where is the capital of Chile?',              lat:-33.4489, lng:-70.6693,  ans:'Santiago' },
+    { cat:'Capital', q:'Where is the capital of Pakistan?',           lat:33.7294,  lng:73.0931,   ans:'Islamabad' },
+    { cat:'Capital', q:'Where is the capital of Ukraine?',            lat:50.4501,  lng:30.5234,   ans:'Kyiv' },
+    { cat:'Capital', q:'Where is the capital of Colombia?',           lat:4.7110,   lng:-74.0721,  ans:'Bogotá' },
+    { cat:'Capital', q:'Where is the capital of Saudi Arabia?',       lat:24.7136,  lng:46.6753,   ans:'Riyadh' },
+    { cat:'Capital', q:'Where is the capital of Ethiopia?',           lat:9.0054,   lng:38.7636,   ans:'Addis Ababa' },
+    { cat:'Capital', q:'Where is the capital of Ghana?',              lat:5.6037,   lng:-0.1870,   ans:'Accra' },
+    { cat:'Capital', q:'Where is the capital of Vietnam?',            lat:21.0245,  lng:105.8412,  ans:'Hanoi' },
+    { cat:'Capital', q:'Where is the capital of Greece?',             lat:37.9838,  lng:23.7275,   ans:'Athens' },
+    { cat:'Capital', q:'Where is the capital of Sweden?',             lat:59.3293,  lng:18.0686,   ans:'Stockholm' },
+    { cat:'Capital', q:'Where is the capital of Poland?',             lat:52.2297,  lng:21.0122,   ans:'Warsaw' },
+    { cat:'Capital', q:'Where is the capital of Kenya?',              lat:-1.2921,  lng:36.8219,   ans:'Nairobi' },
+    { cat:'Capital', q:'Where is the capital of Cuba?',               lat:23.1136,  lng:-82.3666,  ans:'Havana' },
+    { cat:'Capital', q:'Where is the capital of Nepal?',              lat:27.7172,  lng:85.3240,   ans:'Kathmandu' },
+    { cat:'Capital', q:'Where is the capital of Afghanistan?',        lat:34.5553,  lng:69.2075,   ans:'Kabul' },
+    { cat:'Capital', q:'Where is the capital of Iceland?',            lat:64.1355,  lng:-21.8954,  ans:'Reykjavík' },
+    { cat:'Capital', q:'Where is the capital of Germany?',            lat:52.5200,  lng:13.4050,   ans:'Berlin' },
+    { cat:'Capital', q:'Where is the capital of China?',              lat:39.9042,  lng:116.4074,  ans:'Beijing' },
+    { cat:'Capital', q:'Where is the capital of the USA?',            lat:38.8951,  lng:-77.0364,  ans:'Washington D.C.' },
+    { cat:'Capital', q:'Where is the capital of the UK?',             lat:51.5074,  lng:-0.1278,   ans:'London' },
+    { cat:'Capital', q:'Where is the capital of Italy?',              lat:41.9028,  lng:12.4964,   ans:'Rome' },
+    { cat:'Capital', q:'Where is the capital of Spain?',              lat:40.4168,  lng:-3.7038,   ans:'Madrid' },
+    { cat:'Capital', q:'Where is the capital of Russia?',             lat:55.7558,  lng:37.6176,   ans:'Moscow' },
+    { cat:'Capital', q:'Where is the capital of Portugal?',           lat:38.7169,  lng:-9.1399,   ans:'Lisbon' },
+    { cat:'Capital', q:'Where is the capital of Austria?',            lat:48.2082,  lng:16.3738,   ans:'Vienna' },
+    { cat:'Capital', q:'Where is the capital of Czech Republic?',     lat:50.0755,  lng:14.4378,   ans:'Prague' },
+    { cat:'Capital', q:'Where is the capital of Hungary?',            lat:47.4979,  lng:19.0402,   ans:'Budapest' },
+    { cat:'Capital', q:'Where is the capital of Denmark?',            lat:55.6761,  lng:12.5683,   ans:'Copenhagen' },
+    { cat:'Capital', q:'Where is the capital of Finland?',            lat:60.1699,  lng:24.9384,   ans:'Helsinki' },
+    { cat:'Capital', q:'Where is the capital of Romania?',            lat:44.4268,  lng:26.1025,   ans:'Bucharest' },
+    { cat:'Capital', q:'Where is the capital of Iran?',               lat:35.6892,  lng:51.3890,   ans:'Tehran' },
+    { cat:'Capital', q:'Where is the capital of Iraq?',               lat:33.3152,  lng:44.3661,   ans:'Baghdad' },
+    { cat:'Capital', q:'Where is the capital of Thailand?',           lat:13.7563,  lng:100.5018,  ans:'Bangkok' },
+    { cat:'Capital', q:'Where is the capital of Malaysia?',           lat:3.1390,   lng:101.6869,  ans:'Kuala Lumpur' },
+    { cat:'Capital', q:'Where is the capital of Philippines?',        lat:14.5995,  lng:120.9842,  ans:'Manila' },
+    { cat:'Capital', q:'Where is the capital of Mongolia?',           lat:47.8864,  lng:106.9057,  ans:'Ulaanbaatar' },
+    { cat:'Capital', q:'Where is the capital of Senegal?',            lat:14.6937,  lng:-17.4441,  ans:'Dakar' },
+    { cat:'Capital', q:'Where is the capital of DR Congo?',           lat:-4.3217,  lng:15.3222,   ans:'Kinshasa' },
+    { cat:'Capital', q:'Where is the capital of Sudan?',              lat:15.5007,  lng:32.5599,   ans:'Khartoum' },
+    { cat:'Capital', q:'Where is the capital of Zambia?',             lat:-15.3875, lng:28.3228,   ans:'Lusaka' },
+    { cat:'Capital', q:'Where is the capital of Algeria?',            lat:36.7372,  lng:3.0865,    ans:'Algiers' },
+    { cat:'Capital', q:'Where is the capital of Libya?',              lat:32.9020,  lng:13.1800,   ans:'Tripoli' },
+    { cat:'Capital', q:'Where is the capital of Tunisia?',            lat:36.8190,  lng:10.1658,   ans:'Tunis' },
+    { cat:'Capital', q:'Where is the capital of Bangladesh?',         lat:23.8103,  lng:90.4125,   ans:'Dhaka' },
+    { cat:'Capital', q:'Where is the capital of Niger?',              lat:13.5137,  lng:2.1098,    ans:'Niamey' },
+    { cat:'Capital', q:'Where is the capital of Mali?',               lat:12.6392,  lng:-8.0029,   ans:'Bamako' },
+    { cat:'Capital', q:'Where is the capital of Cameroon?',           lat:3.8480,   lng:11.5021,   ans:'Yaoundé' },
+    { cat:'Capital', q:'Where is the capital of Chad?',               lat:12.1348,  lng:15.0557,   ans:"N'Djamena" },
+    { cat:'Capital', q:'Where is the capital of Mozambique?',         lat:-25.9692, lng:32.5732,   ans:'Maputo' },
+    { cat:'Capital', q:'Where is the capital of Namibia?',            lat:-22.5597, lng:17.0832,   ans:'Windhoek' },
+    { cat:'Capital', q:'Where is the capital of Ecuador?',            lat:-0.1807,  lng:-78.4678,  ans:'Quito' },
+    { cat:'Capital', q:'Where is the capital of Paraguay?',           lat:-25.2867, lng:-57.6470,  ans:'Asunción' },
+    { cat:'Capital', q:'Where is the capital of Uruguay?',            lat:-34.9011, lng:-56.1915,  ans:'Montevideo' },
+    { cat:'Capital', q:'Where is the capital of Bolivia?',            lat:-16.5000, lng:-68.1193,  ans:'La Paz' },
+
+    // ── Cities ────────────────────────────────────────────────────────────────
+    { cat:'City', q:'Click on New York City',      lat:40.7128,  lng:-74.0060,  ans:'New York City' },
+    { cat:'City', q:'Click on Los Angeles',        lat:34.0522,  lng:-118.2437, ans:'Los Angeles' },
+    { cat:'City', q:'Click on Shanghai',           lat:31.2304,  lng:121.4737,  ans:'Shanghai' },
+    { cat:'City', q:'Click on São Paulo',          lat:-23.5505, lng:-46.6333,  ans:'São Paulo' },
+    { cat:'City', q:'Click on Mumbai',             lat:19.0760,  lng:72.8777,   ans:'Mumbai' },
+    { cat:'City', q:'Click on Lagos',              lat:6.5244,   lng:3.3792,    ans:'Lagos' },
+    { cat:'City', q:'Click on Istanbul',           lat:41.0082,  lng:28.9784,   ans:'Istanbul' },
+    { cat:'City', q:'Click on Karachi',            lat:24.8607,  lng:67.0011,   ans:'Karachi' },
+    { cat:'City', q:'Click on Dubai',              lat:25.2048,  lng:55.2708,   ans:'Dubai' },
+    { cat:'City', q:'Click on Sydney',             lat:-33.8688, lng:151.2093,  ans:'Sydney' },
+    { cat:'City', q:'Click on Chicago',            lat:41.8781,  lng:-87.6298,  ans:'Chicago' },
+    { cat:'City', q:'Click on Hong Kong',          lat:22.3193,  lng:114.1694,  ans:'Hong Kong' },
+    { cat:'City', q:'Click on Singapore',          lat:1.3521,   lng:103.8198,  ans:'Singapore' },
+    { cat:'City', q:'Click on Barcelona',          lat:41.3851,  lng:2.1734,    ans:'Barcelona' },
+    { cat:'City', q:'Click on Cape Town',          lat:-33.9249, lng:18.4241,   ans:'Cape Town' },
+    { cat:'City', q:'Click on Toronto',            lat:43.6532,  lng:-79.3832,  ans:'Toronto' },
+    { cat:'City', q:'Click on Johannesburg',       lat:-26.2041, lng:28.0473,   ans:'Johannesburg' },
+    { cat:'City', q:'Click on Houston',            lat:29.7604,  lng:-95.3698,  ans:'Houston' },
+    { cat:'City', q:'Click on Miami',              lat:25.7617,  lng:-80.1918,  ans:'Miami' },
+    { cat:'City', q:'Click on Seattle',            lat:47.6062,  lng:-122.3321, ans:'Seattle' },
+    { cat:'City', q:'Click on Melbourne',          lat:-37.8136, lng:144.9631,  ans:'Melbourne' },
+    { cat:'City', q:'Click on Vancouver',          lat:49.2827,  lng:-123.1207, ans:'Vancouver' },
+    { cat:'City', q:'Click on Osaka',              lat:34.6937,  lng:135.5023,  ans:'Osaka' },
+    { cat:'City', q:'Click on Kolkata',            lat:22.5726,  lng:88.3639,   ans:'Kolkata' },
+    { cat:'City', q:'Click on Lahore',             lat:31.5204,  lng:74.3587,   ans:'Lahore' },
+    { cat:'City', q:'Click on Chengdu',            lat:30.5728,  lng:104.0668,  ans:'Chengdu' },
+    { cat:'City', q:'Click on Bogotá',             lat:4.7110,   lng:-74.0721,  ans:'Bogotá', tol:200 },
+    { cat:'City', q:'Click on Lima',               lat:-12.0464, lng:-77.0428,  ans:'Lima', tol:200 },
+    { cat:'City', q:'Click on Casablanca',         lat:33.5731,  lng:-7.5898,   ans:'Casablanca' },
+    { cat:'City', q:'Click on Nairobi',            lat:-1.2921,  lng:36.8219,   ans:'Nairobi', tol:200 },
+
+    // ── Countries ─────────────────────────────────────────────────────────────
+    { cat:'Country', q:'Click anywhere inside Brazil',           lat:-14.2350, lng:-51.9253, ans:'Brazil',         tol:2500 },
+    { cat:'Country', q:'Click anywhere inside Russia',           lat:61.5240,  lng:105.3188, ans:'Russia',         tol:4000 },
+    { cat:'Country', q:'Click anywhere inside China',            lat:35.8617,  lng:104.1954, ans:'China',          tol:2500 },
+    { cat:'Country', q:'Click anywhere inside USA',              lat:37.0902,  lng:-95.7129, ans:'United States',  tol:2000 },
+    { cat:'Country', q:'Click anywhere inside Canada',           lat:56.1304,  lng:-106.3468,ans:'Canada',         tol:3000 },
+    { cat:'Country', q:'Click anywhere inside Australia',        lat:-25.2744, lng:133.7751, ans:'Australia',      tol:2500 },
+    { cat:'Country', q:'Click anywhere inside India',            lat:20.5937,  lng:78.9629,  ans:'India',          tol:1500 },
+    { cat:'Country', q:'Click anywhere inside Argentina',        lat:-38.4161, lng:-63.6167, ans:'Argentina',      tol:1800 },
+    { cat:'Country', q:'Click anywhere inside Kazakhstan',       lat:48.0196,  lng:66.9237,  ans:'Kazakhstan',     tol:1500 },
+    { cat:'Country', q:'Click anywhere inside Algeria',          lat:28.0339,  lng:1.6596,   ans:'Algeria',        tol:1200 },
+    { cat:'Country', q:'Click anywhere inside Saudi Arabia',     lat:23.8859,  lng:45.0792,  ans:'Saudi Arabia',   tol:1200 },
+    { cat:'Country', q:'Click anywhere inside Mexico',           lat:23.6345,  lng:-102.5528,ans:'Mexico',         tol:1000 },
+    { cat:'Country', q:'Click anywhere inside Indonesia',        lat:-0.7893,  lng:113.9213, ans:'Indonesia',      tol:2000 },
+    { cat:'Country', q:'Click anywhere inside South Africa',     lat:-30.5595, lng:22.9375,  ans:'South Africa',   tol:900 },
+    { cat:'Country', q:'Click anywhere inside Nigeria',          lat:9.0820,   lng:8.6753,   ans:'Nigeria',        tol:600 },
+    { cat:'Country', q:'Click anywhere inside Ethiopia',         lat:9.1450,   lng:40.4897,  ans:'Ethiopia',       tol:800 },
+    { cat:'Country', q:'Click anywhere inside Egypt',            lat:26.8206,  lng:30.8025,  ans:'Egypt',          tol:700 },
+    { cat:'Country', q:'Click anywhere inside Germany',          lat:51.1657,  lng:10.4515,  ans:'Germany',        tol:300 },
+    { cat:'Country', q:'Click anywhere inside France',           lat:46.2276,  lng:2.2137,   ans:'France',         tol:400 },
+    { cat:'Country', q:'Click anywhere inside Spain',            lat:40.4637,  lng:-3.7492,  ans:'Spain',          tol:400 },
+    { cat:'Country', q:'Click anywhere inside Japan',            lat:36.2048,  lng:138.2529, ans:'Japan',          tol:800 },
+    { cat:'Country', q:'Click anywhere inside the UK',           lat:55.3781,  lng:-3.4360,  ans:'United Kingdom', tol:400 },
+    { cat:'Country', q:'Click anywhere inside Italy',            lat:41.8719,  lng:12.5674,  ans:'Italy',          tol:400 },
+    { cat:'Country', q:'Click anywhere inside Iran',             lat:32.4279,  lng:53.6880,  ans:'Iran',           tol:1000 },
+    { cat:'Country', q:'Click anywhere inside Turkey',           lat:38.9637,  lng:35.2433,  ans:'Turkey',         tol:600 },
+    { cat:'Country', q:'Click anywhere inside Peru',             lat:-9.1900,  lng:-75.0152, ans:'Peru',           tol:800 },
+    { cat:'Country', q:'Click anywhere inside Colombia',         lat:4.5709,   lng:-74.2973, ans:'Colombia',       tol:700 },
+    { cat:'Country', q:'Click anywhere inside Ukraine',          lat:48.3794,  lng:31.1656,  ans:'Ukraine',        tol:450 },
+    { cat:'Country', q:'Click anywhere inside Poland',           lat:51.9194,  lng:19.1451,  ans:'Poland',         tol:350 },
+    { cat:'Country', q:'Click anywhere inside Sweden',           lat:60.1282,  lng:18.6435,  ans:'Sweden',         tol:500 },
+    { cat:'Country', q:'Click anywhere inside Norway',           lat:60.4720,  lng:8.4689,   ans:'Norway',         tol:600 },
+    { cat:'Country', q:'Click anywhere inside Finland',          lat:61.9241,  lng:25.7482,  ans:'Finland',        tol:500 },
+    { cat:'Country', q:'Click anywhere inside Vietnam',          lat:14.0583,  lng:108.2772, ans:'Vietnam',        tol:600 },
+    { cat:'Country', q:'Click anywhere inside Thailand',         lat:15.8700,  lng:100.9925, ans:'Thailand',       tol:500 },
+    { cat:'Country', q:'Click anywhere inside New Zealand',      lat:-40.9006, lng:174.8860, ans:'New Zealand',    tol:800 },
+    { cat:'Country', q:'Click anywhere inside Iceland',          lat:64.9631,  lng:-19.0208, ans:'Iceland',        tol:400 },
+    { cat:'Country', q:'Click anywhere inside Madagascar',       lat:-18.7669, lng:46.8691,  ans:'Madagascar',     tol:600 },
+    { cat:'Country', q:'Click anywhere inside Cuba',             lat:21.5218,  lng:-77.7812, ans:'Cuba',           tol:400 },
+    { cat:'Country', q:'Click anywhere inside Chile',            lat:-35.6751, lng:-71.5430, ans:'Chile',          tol:1500 },
+    { cat:'Country', q:'Click anywhere inside Morocco',          lat:31.7917,  lng:-7.0926,  ans:'Morocco',        tol:400 },
+
+    // ── US States ─────────────────────────────────────────────────────────────
+    { cat:'US State', q:'Click on Alabama',        lat:32.8067,  lng:-86.7911,  ans:'Alabama',      tol:300 },
+    { cat:'US State', q:'Click on Alaska',         lat:64.2008,  lng:-153.4045, ans:'Alaska',       tol:800 },
+    { cat:'US State', q:'Click on Arizona',        lat:34.1682,  lng:-111.9307, ans:'Arizona',      tol:450 },
+    { cat:'US State', q:'Click on Arkansas',       lat:34.8000,  lng:-92.1999,  ans:'Arkansas',     tol:300 },
+    { cat:'US State', q:'Click on California',     lat:36.7783,  lng:-119.4179, ans:'California',   tol:550 },
+    { cat:'US State', q:'Click on Colorado',       lat:39.5501,  lng:-105.7821, ans:'Colorado',     tol:400 },
+    { cat:'US State', q:'Click on Connecticut',    lat:41.6032,  lng:-73.0877,  ans:'Connecticut',  tol:150 },
+    { cat:'US State', q:'Click on Delaware',       lat:38.9108,  lng:-75.5277,  ans:'Delaware',     tol:100 },
+    { cat:'US State', q:'Click on Florida',        lat:27.9944,  lng:-81.7603,  ans:'Florida',      tol:350 },
+    { cat:'US State', q:'Click on Georgia',        lat:32.1574,  lng:-82.9071,  ans:'Georgia',      tol:300 },
+    { cat:'US State', q:'Click on Hawaii',         lat:19.8968,  lng:-155.5828, ans:'Hawaii',       tol:300 },
+    { cat:'US State', q:'Click on Idaho',          lat:44.0682,  lng:-114.7420, ans:'Idaho',        tol:400 },
+    { cat:'US State', q:'Click on Illinois',       lat:40.6331,  lng:-89.3985,  ans:'Illinois',     tol:300 },
+    { cat:'US State', q:'Click on Indiana',        lat:40.5512,  lng:-85.6024,  ans:'Indiana',      tol:250 },
+    { cat:'US State', q:'Click on Iowa',           lat:41.8780,  lng:-93.0977,  ans:'Iowa',         tol:300 },
+    { cat:'US State', q:'Click on Kansas',         lat:39.0119,  lng:-98.4842,  ans:'Kansas',       tol:350 },
+    { cat:'US State', q:'Click on Kentucky',       lat:37.8393,  lng:-84.2700,  ans:'Kentucky',     tol:300 },
+    { cat:'US State', q:'Click on Louisiana',      lat:30.9843,  lng:-91.9623,  ans:'Louisiana',    tol:250 },
+    { cat:'US State', q:'Click on Maine',          lat:45.2538,  lng:-69.4455,  ans:'Maine',        tol:250 },
+    { cat:'US State', q:'Click on Maryland',       lat:39.0458,  lng:-76.6413,  ans:'Maryland',     tol:150 },
+    { cat:'US State', q:'Click on Massachusetts',  lat:42.4072,  lng:-71.3824,  ans:'Massachusetts',tol:150 },
+    { cat:'US State', q:'Click on Michigan',       lat:44.3148,  lng:-85.6024,  ans:'Michigan',     tol:350 },
+    { cat:'US State', q:'Click on Minnesota',      lat:46.7296,  lng:-94.6859,  ans:'Minnesota',    tol:350 },
+    { cat:'US State', q:'Click on Mississippi',    lat:32.3547,  lng:-89.3985,  ans:'Mississippi',  tol:250 },
+    { cat:'US State', q:'Click on Missouri',       lat:37.9643,  lng:-91.8318,  ans:'Missouri',     tol:300 },
+    { cat:'US State', q:'Click on Montana',        lat:46.8797,  lng:-110.3626, ans:'Montana',      tol:550 },
+    { cat:'US State', q:'Click on Nebraska',       lat:41.4925,  lng:-99.9018,  ans:'Nebraska',     tol:350 },
+    { cat:'US State', q:'Click on Nevada',         lat:38.8026,  lng:-116.4194, ans:'Nevada',       tol:400 },
+    { cat:'US State', q:'Click on New Hampshire',  lat:43.1939,  lng:-71.5724,  ans:'New Hampshire',tol:150 },
+    { cat:'US State', q:'Click on New Jersey',     lat:40.0583,  lng:-74.4057,  ans:'New Jersey',   tol:150 },
+    { cat:'US State', q:'Click on New Mexico',     lat:34.5199,  lng:-105.8701, ans:'New Mexico',   tol:450 },
+    { cat:'US State', q:'Click on New York',       lat:43.2994,  lng:-74.2179,  ans:'New York',     tol:300 },
+    { cat:'US State', q:'Click on North Carolina', lat:35.7596,  lng:-79.0193,  ans:'North Carolina',tol:300 },
+    { cat:'US State', q:'Click on North Dakota',   lat:47.5515,  lng:-101.0020, ans:'North Dakota', tol:350 },
+    { cat:'US State', q:'Click on Ohio',           lat:40.4173,  lng:-82.9071,  ans:'Ohio',         tol:250 },
+    { cat:'US State', q:'Click on Oklahoma',       lat:35.0078,  lng:-97.0929,  ans:'Oklahoma',     tol:350 },
+    { cat:'US State', q:'Click on Oregon',         lat:43.8041,  lng:-120.5542, ans:'Oregon',       tol:400 },
+    { cat:'US State', q:'Click on Pennsylvania',   lat:41.2033,  lng:-77.1945,  ans:'Pennsylvania', tol:250 },
+    { cat:'US State', q:'Click on Rhode Island',   lat:41.5801,  lng:-71.4774,  ans:'Rhode Island',  tol:100 },
+    { cat:'US State', q:'Click on South Carolina', lat:33.8361,  lng:-81.1637,  ans:'South Carolina',tol:250 },
+    { cat:'US State', q:'Click on South Dakota',   lat:43.9695,  lng:-99.9018,  ans:'South Dakota', tol:350 },
+    { cat:'US State', q:'Click on Tennessee',      lat:35.5175,  lng:-86.5804,  ans:'Tennessee',    tol:300 },
+    { cat:'US State', q:'Click on Texas',          lat:31.9686,  lng:-99.9018,  ans:'Texas',        tol:650 },
+    { cat:'US State', q:'Click on Utah',           lat:39.3210,  lng:-111.0937, ans:'Utah',         tol:400 },
+    { cat:'US State', q:'Click on Vermont',        lat:44.5588,  lng:-72.5778,  ans:'Vermont',      tol:150 },
+    { cat:'US State', q:'Click on Virginia',       lat:37.4316,  lng:-78.6569,  ans:'Virginia',     tol:250 },
+    { cat:'US State', q:'Click on Washington',     lat:47.7511,  lng:-120.7401, ans:'Washington',   tol:300 },
+    { cat:'US State', q:'Click on West Virginia',  lat:38.5976,  lng:-80.4549,  ans:'West Virginia',tol:200 },
+    { cat:'US State', q:'Click on Wisconsin',      lat:43.7844,  lng:-88.7879,  ans:'Wisconsin',    tol:300 },
+    { cat:'US State', q:'Click on Wyoming',        lat:43.0760,  lng:-107.2903, ans:'Wyoming',      tol:400 },
+
+    // ── Rivers ────────────────────────────────────────────────────────────────
+    { cat:'River', q:'Click anywhere along the Amazon River',    lat:-4.0,  lng:-59.0,  ans:'Amazon River',   tol:500 },
+    { cat:'River', q:'Click anywhere along the Nile River',      lat:20.0,  lng:31.5,   ans:'Nile River',     tol:500 },
+    { cat:'River', q:'Click anywhere along the Mississippi',     lat:36.0,  lng:-90.5,  ans:'Mississippi',    tol:400 },
+    { cat:'River', q:'Click anywhere along the Yangtze River',   lat:30.5,  lng:110.5,  ans:'Yangtze River',  tol:450 },
+    { cat:'River', q:'Click anywhere along the Congo River',     lat:-2.0,  lng:23.5,   ans:'Congo River',    tol:500 },
+    { cat:'River', q:'Click anywhere along the Ganges River',    lat:25.5,  lng:83.5,   ans:'Ganges River',   tol:400 },
+    { cat:'River', q:'Click anywhere along the Mekong River',    lat:18.0,  lng:102.5,  ans:'Mekong River',   tol:450 },
+    { cat:'River', q:'Click anywhere along the Volga River',     lat:54.0,  lng:48.5,   ans:'Volga River',    tol:450 },
+    { cat:'River', q:'Click anywhere along the Niger River',     lat:14.5,  lng:3.0,    ans:'Niger River',    tol:450 },
+    { cat:'River', q:'Click anywhere along the Rhine River',     lat:50.5,  lng:7.5,    ans:'Rhine River',    tol:250 },
+    { cat:'River', q:'Click anywhere along the Danube River',    lat:46.5,  lng:20.0,   ans:'Danube River',   tol:400 },
+    { cat:'River', q:'Click anywhere along the Zambezi River',   lat:-16.0, lng:28.0,   ans:'Zambezi River',  tol:450 },
+    { cat:'River', q:'Click anywhere along the Colorado River',  lat:36.5,  lng:-112.0, ans:'Colorado River', tol:300 },
+    { cat:'River', q:'Click anywhere along the Rio Grande',      lat:29.5,  lng:-103.5, ans:'Rio Grande',     tol:350 },
+    { cat:'River', q:'Click anywhere along the Euphrates River', lat:34.5,  lng:40.5,   ans:'Euphrates River',tol:400 },
+    { cat:'River', q:'Click anywhere along the Indus River',     lat:29.0,  lng:69.5,   ans:'Indus River',    tol:400 },
+    { cat:'River', q:'Click anywhere along the Murray River',    lat:-34.5, lng:143.0,  ans:'Murray River',   tol:350 },
+    { cat:'River', q:'Click anywhere along the Orinoco River',   lat:6.5,   lng:-66.0,  ans:'Orinoco River',  tol:400 },
+    { cat:'River', q:'Click anywhere along the Ob River',        lat:59.0,  lng:68.5,   ans:'Ob River',       tol:500 },
+    { cat:'River', q:'Click anywhere along the Yenisei River',   lat:62.0,  lng:90.0,   ans:'Yenisei River',  tol:500 },
+    { cat:'River', q:'Click anywhere along the Lena River',      lat:64.0,  lng:125.0,  ans:'Lena River',     tol:500 },
+    { cat:'River', q:'Click anywhere along the Missouri River',  lat:46.5,  lng:-105.5, ans:'Missouri River', tol:400 },
+    { cat:'River', q:'Click anywhere along the Tigris River',    lat:35.5,  lng:43.5,   ans:'Tigris River',   tol:350 },
+    { cat:'River', q:'Click anywhere along the Paraná River',    lat:-20.0, lng:-55.0,  ans:'Paraná River',   tol:450 },
+
+    // ── Flags ──────────────────────────────────────────────────────────────────
+    // code = ISO 3166-1 alpha-2 (lowercase) for flagcdn.com
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:36.2048,  lng:138.2529, ans:'Japan',           code:'jp', tol:800 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:37.0902,  lng:-95.7129, ans:'USA',             code:'us', tol:2000 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:56.1304,  lng:-106.347, ans:'Canada',          code:'ca', tol:3000 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:55.3781,  lng:-3.4360,  ans:'United Kingdom',  code:'gb', tol:400 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:46.8182,  lng:8.2275,   ans:'Switzerland',     code:'ch', tol:200 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:28.3949,  lng:84.1240,  ans:'Nepal',           code:'np', tol:300 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:-14.2350, lng:-51.9253, ans:'Brazil',          code:'br', tol:2500 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:-30.5595, lng:22.9375,  ans:'South Africa',    code:'za', tol:900 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:-25.2744, lng:133.7751, ans:'Australia',       code:'au', tol:2500 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:20.5937,  lng:78.9629,  ans:'India',           code:'in', tol:1500 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:35.8617,  lng:104.1954, ans:'China',           code:'cn', tol:2500 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:23.8859,  lng:45.0792,  ans:'Saudi Arabia',    code:'sa', tol:1200 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:35.9078,  lng:127.7669, ans:'South Korea',     code:'kr', tol:250 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:31.0461,  lng:34.8516,  ans:'Israel',          code:'il', tol:200 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:38.9637,  lng:35.2433,  ans:'Turkey',          code:'tr', tol:600 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:30.3753,  lng:69.3451,  ans:'Pakistan',        code:'pk', tol:700 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:31.7917,  lng:-7.0926,  ans:'Morocco',         code:'ma', tol:400 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:-38.4161, lng:-63.6167, ans:'Argentina',       code:'ar', tol:1800 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:23.6345,  lng:-102.553, ans:'Mexico',          code:'mx', tol:1000 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:18.1096,  lng:-77.2975, ans:'Jamaica',         code:'jm', tol:200 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:39.3999,  lng:-8.2245,  ans:'Portugal',        code:'pt', tol:250 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:60.1282,  lng:18.6435,  ans:'Sweden',          code:'se', tol:500 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:60.4720,  lng:8.4689,   ans:'Norway',          code:'no', tol:600 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:56.2639,  lng:9.5018,   ans:'Denmark',         code:'dk', tol:250 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:39.0742,  lng:21.8243,  ans:'Greece',          code:'gr', tol:300 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:48.3794,  lng:31.1656,  ans:'Ukraine',         code:'ua', tol:450 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:53.1424,  lng:-7.6921,  ans:'Ireland',         code:'ie', tol:250 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:-0.0236,  lng:37.9062,  ans:'Kenya',           code:'ke', tol:400 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:9.1450,   lng:40.4897,  ans:'Ethiopia',        code:'et', tol:800 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:7.9465,   lng:-1.0232,  ans:'Ghana',           code:'gh', tol:300 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:12.5657,  lng:104.9910, ans:'Cambodia',        code:'kh', tol:300 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:14.0583,  lng:108.2772, ans:'Vietnam',         code:'vn', tol:600 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:15.8700,  lng:100.9925, ans:'Thailand',        code:'th', tol:500 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:12.8797,  lng:121.7740, ans:'Philippines',     code:'ph', tol:700 },
+    { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:-40.9006, lng:174.8860, ans:'New Zealand',     code:'nz', tol:800 },
+  ];
+
+  // ─── Category colors ─────────────────────────────────────────────────────────
+  const CAT_BADGE_CLASS = {
+    'Capital':  'badge-Capital',
+    'City':     'badge-City',
+    'Country':  'badge-Country',
+    'US State': 'badge-State',
+    'River':    'badge-River',
+    'Flag':     'badge-Flag',
+  };
+
+  const CAT_CHIP_STYLE = {
+    'Capital':  { bg:'rgba(99,102,241,0.3)',  color:'#a5b4fc', border:'rgba(99,102,241,0.5)' },
+    'City':     { bg:'rgba(59,130,246,0.3)',  color:'#93c5fd', border:'rgba(59,130,246,0.5)' },
+    'Country':  { bg:'rgba(34,197,94,0.3)',   color:'#86efac', border:'rgba(34,197,94,0.5)'  },
+    'US State': { bg:'rgba(249,115,22,0.3)',  color:'#fdba74', border:'rgba(249,115,22,0.5)' },
+    'River':    { bg:'rgba(6,182,212,0.3)',   color:'#67e8f9', border:'rgba(6,182,212,0.5)'  },
+    'Flag':     { bg:'rgba(234,179,8,0.3)',   color:'#fde047', border:'rgba(234,179,8,0.5)'  },
+  };
+
+  // ─── State ───────────────────────────────────────────────────────────────────
+  let questions = [], current = 0, score = 0, streak = 0, hasAnswered = false;
+  let globe, countriesData = [], statesData = [], bordersOn = false;
+  let currentMode = 'All';
+  let hoveredPolygon = null;
+
+  // ─── Helpers ─────────────────────────────────────────────────────────────────
+  function km(la1, ln1, la2, ln2) {
+    const R = 6371, r = Math.PI/180;
+    const a = Math.sin((la2-la1)*r/2)**2 + Math.cos(la1*r)*Math.cos(la2*r)*Math.sin((ln2-ln1)*r/2)**2;
+    return R * 2 * Math.asin(Math.sqrt(a));
+  }
+  function fmt(n) { return n >= 1000 ? (n/1000).toFixed(1)+'k km' : Math.round(n)+' km'; }
+  function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+  // ─── Mode ────────────────────────────────────────────────────────────────────
+  function changeMode(val) {
+    currentMode = val;
+    // Auto-show borders for US States — useless without them
+    if (val === 'US State' && !bordersOn) {
+      bordersOn = true;
+      updateBorderBtn();
+    }
+    updatePolygons();
+    restartQuiz();
+  }
+
+  // ─── Borders ─────────────────────────────────────────────────────────────────
+  function toggleBorders() {
+    bordersOn = !bordersOn;
+    updateBorderBtn();
+    updatePolygons();
+  }
+
+  function updateBorderBtn() {
+    const btn = document.getElementById('border-btn');
+    btn.textContent = 'Borders: ' + (bordersOn ? 'ON' : 'OFF');
+    btn.className = 'header-btn' + (bordersOn ? ' on' : '');
+  }
+
+  function updatePolygons() {
+    const data = currentMode === 'US State' ? statesData : countriesData;
+    globe
+      .polygonsData(data)
+      .polygonStrokeColor(() => bordersOn ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0)');
+  }
+
+  function polygonFill(d) {
+    return d === hoveredPolygon ? 'rgba(99,102,241,0.45)' : 'rgba(0,0,0,0)';
+  }
+
+  // ─── Globe ───────────────────────────────────────────────────────────────────
+  function initGlobe() {
+    globe = Globe()
+      .width(window.innerWidth).height(window.innerHeight)
+      .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
+      .backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png')
+      .atmosphereColor('rgba(60,100,255,0.8)').atmosphereAltitude(0.14)
+      .polygonsData([])
+      .polygonAltitude(0.006)
+      .polygonCapColor(polygonFill)
+      .polygonSideColor(d => d === hoveredPolygon ? 'rgba(99,102,241,0.2)' : 'rgba(0,0,0,0)')
+      .polygonStrokeColor(() => 'rgba(0,0,0,0)')
+      .polygonLabel(() => '')
+      .onPolygonHover(d => {
+        hoveredPolygon = d;
+        globe.polygonCapColor(polygonFill)
+             .polygonSideColor(d2 => d2 === hoveredPolygon ? 'rgba(99,102,241,0.2)' : 'rgba(0,0,0,0)');
+      })
+      .pointsData([])
+      .pointColor(d => d.color).pointAltitude(d => d.alt).pointRadius(d => d.r)
+      .pointLabel(() => '')
+      .onGlobeClick(({ lat, lng }) => { if (!hasAnswered) handleAnswer(lat, lng); })
+      .onPolygonClick((poly, evt, { lat, lng }) => { if (!hasAnswered) handleAnswer(lat, lng); })
+      (document.getElementById('globe-container'));
+
+    const ctrl = globe.controls();
+    ctrl.autoRotate = true; ctrl.autoRotateSpeed = 0.5;
+    ctrl.minDistance = 150; ctrl.maxDistance = 900;
+    ctrl.enableDamping = true;
+
+    window.addEventListener('resize', () => globe.width(window.innerWidth).height(window.innerHeight));
+
+    // Load world countries
+    fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')
+      .then(r => r.json())
+      .then(w => {
+        countriesData = topojson.feature(w, w.objects.countries).features;
+        updatePolygons();
+      })
+      .catch(() => {});
+
+    // Load US states (for US State mode)
+    fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json')
+      .then(r => r.json())
+      .then(w => {
+        statesData = topojson.feature(w, w.objects.states).features;
+        if (currentMode === 'US State') updatePolygons();
+      })
+      .catch(() => {});
+
+    setTimeout(() => {
+      const el = document.getElementById('loading');
+      el.classList.add('fade');
+      setTimeout(() => el.style.display = 'none', 700);
+      restartQuiz();
+    }, 1200);
+  }
+
+  // ─── Quiz ─────────────────────────────────────────────────────────────────────
+  function restartQuiz() {
+    const pool = currentMode === 'All' ? ALL_QUESTIONS : ALL_QUESTIONS.filter(q => q.cat === currentMode);
+    questions = shuffle(pool).slice(0, Math.min(20, pool.length));
+    current = 0; score = 0; streak = 0;
+    document.getElementById('hud-total').textContent = questions.length;
+    document.getElementById('end-screen').classList.remove('visible');
+    loadQuestion();
+  }
+
+  function loadQuestion() {
+    hasAnswered = false;
+    globe.pointsData([]);
+    globe.controls().autoRotate = false;
+
+    const q = questions[current];
+
+    // badge
+    const badge = document.getElementById('category-badge');
+    badge.textContent = q.cat;
+    badge.className = 'category-badge ' + (CAT_BADGE_CLASS[q.cat] || 'badge-Capital');
+
+    // flag image
+    const flagEl = document.getElementById('flag-img');
+    if (q.code) {
+      flagEl.src = 'https://flagcdn.com/w160/' + q.code + '.png';
+      flagEl.style.display = 'block';
+    } else {
+      flagEl.style.display = 'none';
+    }
+
+    document.getElementById('question-text').textContent = q.q;
+    document.getElementById('click-hint').style.display = 'block';
+    document.getElementById('skip-btn').style.display = 'block';
+    document.getElementById('result-area').classList.remove('visible');
+    document.getElementById('panel').classList.remove('slide-out');
+
+    document.getElementById('hud-score').textContent  = score;
+    document.getElementById('hud-streak').textContent = streak;
+    document.getElementById('hud-q').textContent      = current + 1;
+    document.getElementById('progress-bar').style.width = (current / questions.length * 100) + '%';
+  }
+
+  function handleAnswer(lat, lng) {
+    hasAnswered = true;
+    const q = questions[current];
+    const tol = q.tol || 300;
+    const dist = km(lat, lng, q.lat, q.lng);
+    const correct = dist < tol;
+
+    if (correct) { score++; streak++; } else { streak = 0; }
+
+    globe.pointsData([
+      { lat, lng, color: correct ? '#4ade80' : '#f87171', alt: 0.025, r: 0.45 },
+      { lat: q.lat, lng: q.lng, color: '#facc15', alt: 0.025, r: 0.5 },
+    ]);
+    globe.pointOfView({ lat: q.lat, lng: q.lng, altitude: 1.6 }, 900);
+
+    const chip = document.getElementById('chip');
+    chip.className = 'chip ' + (correct ? 'ok' : 'bad');
+    chip.textContent = correct ? '✓' : '✗';
+    document.getElementById('result-main').textContent = correct ? `Correct — ${q.ans}!` : `That's ${q.ans}`;
+    document.getElementById('result-detail').textContent = correct
+      ? `You were ${fmt(dist)} away. Yellow dot = exact location.`
+      : `You clicked ${fmt(dist)} away. Yellow dot shows the correct location.`;
+
+    document.getElementById('click-hint').style.display = 'none';
+    document.getElementById('skip-btn').style.display = 'none';
+    document.getElementById('result-area').classList.add('visible');
+    document.getElementById('hud-score').textContent  = score;
+    document.getElementById('hud-streak').textContent = streak;
+  }
+
+  function skipQuestion() {
+    streak = 0;
+    document.getElementById('hud-streak').textContent = 0;
+    nextQuestion();
+  }
+
+  function nextQuestion() {
+    current++;
+    if (current >= questions.length) { endQuiz(); return; }
+    document.getElementById('panel').classList.add('slide-out');
+    setTimeout(loadQuestion, 350);
+  }
+
+  function endQuiz() {
+    globe.pointsData([]);
+    globe.controls().autoRotate = true;
+    globe.controls().autoRotateSpeed = 0.7;
+    document.getElementById('panel').classList.add('slide-out');
+    document.getElementById('progress-bar').style.width = '100%';
+
+    const pct = Math.round(score / questions.length * 100);
+    const msg =
+      pct >= 90 ? 'Incredible geography knowledge!' :
+      pct >= 70 ? 'Great work, globe-trotter!' :
+      pct >= 50 ? 'Solid effort — keep exploring!' :
+                  'The world is waiting — try again!';
+
+    document.getElementById('end-emoji').textContent = '';
+    document.getElementById('end-title').textContent = `${score} / ${questions.length}`;
+    document.getElementById('end-sub').textContent   = `${pct}% correct — ${msg}`;
+    document.getElementById('end-screen').classList.add('visible');
+  }
+
+  // ─── Boot ─────────────────────────────────────────────────────────────────────
+  initGlobe();
+
+  </script>
+</body>
+</html>
