@@ -479,31 +479,6 @@
     { cat:'US State', q:'Click on Wisconsin',      lat:43.7844,  lng:-88.7879,  ans:'Wisconsin',    tol:300 },
     { cat:'US State', q:'Click on Wyoming',        lat:43.0760,  lng:-107.2903, ans:'Wyoming',      tol:400 },
 
-    // ── Rivers ────────────────────────────────────────────────────────────────
-    { cat:'River', q:'Click anywhere along the Amazon River',    lat:-4.0,  lng:-59.0,  ans:'Amazon River',   tol:500 },
-    { cat:'River', q:'Click anywhere along the Nile River',      lat:20.0,  lng:31.5,   ans:'Nile River',     tol:500 },
-    { cat:'River', q:'Click anywhere along the Mississippi',     lat:36.0,  lng:-90.5,  ans:'Mississippi',    tol:400 },
-    { cat:'River', q:'Click anywhere along the Yangtze River',   lat:30.5,  lng:110.5,  ans:'Yangtze River',  tol:450 },
-    { cat:'River', q:'Click anywhere along the Congo River',     lat:-2.0,  lng:23.5,   ans:'Congo River',    tol:500 },
-    { cat:'River', q:'Click anywhere along the Ganges River',    lat:25.5,  lng:83.5,   ans:'Ganges River',   tol:400 },
-    { cat:'River', q:'Click anywhere along the Mekong River',    lat:18.0,  lng:102.5,  ans:'Mekong River',   tol:450 },
-    { cat:'River', q:'Click anywhere along the Volga River',     lat:54.0,  lng:48.5,   ans:'Volga River',    tol:450 },
-    { cat:'River', q:'Click anywhere along the Niger River',     lat:14.5,  lng:3.0,    ans:'Niger River',    tol:450 },
-    { cat:'River', q:'Click anywhere along the Rhine River',     lat:50.5,  lng:7.5,    ans:'Rhine River',    tol:250 },
-    { cat:'River', q:'Click anywhere along the Danube River',    lat:46.5,  lng:20.0,   ans:'Danube River',   tol:400 },
-    { cat:'River', q:'Click anywhere along the Zambezi River',   lat:-16.0, lng:28.0,   ans:'Zambezi River',  tol:450 },
-    { cat:'River', q:'Click anywhere along the Colorado River',  lat:36.5,  lng:-112.0, ans:'Colorado River', tol:300 },
-    { cat:'River', q:'Click anywhere along the Rio Grande',      lat:29.5,  lng:-103.5, ans:'Rio Grande',     tol:350 },
-    { cat:'River', q:'Click anywhere along the Euphrates River', lat:34.5,  lng:40.5,   ans:'Euphrates River',tol:400 },
-    { cat:'River', q:'Click anywhere along the Indus River',     lat:29.0,  lng:69.5,   ans:'Indus River',    tol:400 },
-    { cat:'River', q:'Click anywhere along the Murray River',    lat:-34.5, lng:143.0,  ans:'Murray River',   tol:350 },
-    { cat:'River', q:'Click anywhere along the Orinoco River',   lat:6.5,   lng:-66.0,  ans:'Orinoco River',  tol:400 },
-    { cat:'River', q:'Click anywhere along the Ob River',        lat:59.0,  lng:68.5,   ans:'Ob River',       tol:500 },
-    { cat:'River', q:'Click anywhere along the Yenisei River',   lat:62.0,  lng:90.0,   ans:'Yenisei River',  tol:500 },
-    { cat:'River', q:'Click anywhere along the Lena River',      lat:64.0,  lng:125.0,  ans:'Lena River',     tol:500 },
-    { cat:'River', q:'Click anywhere along the Missouri River',  lat:46.5,  lng:-105.5, ans:'Missouri River', tol:400 },
-    { cat:'River', q:'Click anywhere along the Tigris River',    lat:35.5,  lng:43.5,   ans:'Tigris River',   tol:350 },
-    { cat:'River', q:'Click anywhere along the Paraná River',    lat:-20.0, lng:-55.0,  ans:'Paraná River',   tol:450 },
 
     // ── Flags ──────────────────────────────────────────────────────────────────
     // code = ISO 3166-1 alpha-2 (lowercase) for flagcdn.com
@@ -543,6 +518,39 @@
     { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:12.8797,  lng:121.7740, ans:'Philippines',     code:'ph', tol:700 },
     { cat:'Flag', q:'Which country does this flag belong to? Click on it!', lat:-40.9006, lng:174.8860, ans:'New Zealand',     code:'nz', tol:800 },
   ];
+
+  // ─── River paths (coords = [lat, lng] waypoints) ────────────────────────────
+  const RIVER_PATHS = [
+    { name:'Amazon River',   coords:[[-12,-76],[-8,-74],[-5,-72],[-3,-67],[-2,-60],[-1,-54],[0,-51],[1,-50]] },
+    { name:'Nile River',     coords:[[-2,33],[2,31],[8,31.5],[15.5,32.5],[20,32],[25,32.5],[30,31.2],[31.5,31]] },
+    { name:'Mississippi',    coords:[[47.2,-95],[45,-94],[43,-91],[40,-91],[37,-89.5],[33,-91],[31,-91],[29.5,-89.5]] },
+    { name:'Yangtze River',  coords:[[32,97],[30,101],[29,105],[30,109],[31,112],[30,115],[31.5,119],[31.4,121.5]] },
+    { name:'Congo River',    coords:[[-12,28],[-8,27],[-3,25],[-1,24],[0,22],[-2,19],[-4,15.5],[-5.5,12.5]] },
+    { name:'Ganges River',   coords:[[30,79],[28,81],[27,82],[26,84],[25.5,86],[25,88],[23.5,89],[22,89.5]] },
+    { name:'Mekong River',   coords:[[25,99],[23,100],[21,101],[19,102],[17,103],[15,105],[12,105.5],[10.5,106]] },
+    { name:'Volga River',    coords:[[57,33],[57,38],[58,42],[56,49],[54,50],[52,50],[49,46],[46.5,48]] },
+    { name:'Niger River',    coords:[[11,-11],[12,-7],[14,-3],[16,1],[16,4],[15,5],[12,4],[10,5],[7,6],[5.5,6.5]] },
+    { name:'Rhine River',    coords:[[47,9.5],[48,8],[49.5,8],[50.5,7.5],[51,6.5],[51.5,6],[51.9,4.5]] },
+    { name:'Danube River',   coords:[[48,10],[48,13],[48,17],[47.5,19],[46,21],[45,23],[44.5,25],[45,28],[45.5,29.7]] },
+    { name:'Zambezi River',  coords:[[-11.5,24.5],[-13,24],[-15,24],[-17.9,25.8],[-17.8,27.5],[-16.5,30],[-17,32],[-18.5,36.5]] },
+    { name:'Colorado River', coords:[[40,-105.6],[39,-108],[38,-110],[36,-112],[36.5,-113],[35,-114],[33,-114.5],[31.9,-115]] },
+    { name:'Rio Grande',     coords:[[37.5,-106],[36,-106.5],[33,-107],[30,-104],[29.5,-101],[27,-99],[26,-98],[25.9,-97.5]] },
+    { name:'Euphrates River',coords:[[39,38.5],[38,38.5],[37,39],[37,40],[36,40],[35,41],[35,43],[34,44],[33,45],[32,46],[31,47.5]] },
+    { name:'Indus River',    coords:[[32.5,79],[34,74],[34,72],[33,71],[31.5,71],[30,70],[28,68],[26,67.5],[24,67.5]] },
+    { name:'Murray River',   coords:[[-36.5,148],[-36,146],[-35.5,144],[-35,142],[-35,140],[-35.5,139.5],[-35.6,139]] },
+    { name:'Orinoco River',  coords:[[2.5,-63.5],[4,-66],[6,-67],[7,-65],[8,-63.5],[8.5,-62],[8.3,-60.1]] },
+    { name:'Ob River',       coords:[[51,83],[53,78],[56,70],[59,68],[62,65],[65,65],[66.5,68.5],[66.9,69.5]] },
+    { name:'Yenisei River',  coords:[[51,94],[54,91],[57,91],[60,90],[63,88],[66,87],[69,84],[71.5,82]] },
+    { name:'Lena River',     coords:[[54,108],[56,110],[59,117],[62,124],[65,125],[68,124],[70,126],[72.5,126.5]] },
+    { name:'Missouri River', coords:[[45.5,-112],[46.5,-111],[47.5,-107],[46,-103],[45,-99],[43,-97],[41,-96],[38.8,-90.5]] },
+    { name:'Tigris River',   coords:[[38.5,39],[37.5,40.5],[36.5,41.5],[35.5,43],[34.5,44],[33.5,44.5],[32,46],[31.5,47.5]] },
+    { name:'Paraná River',   coords:[[-17,-48],[-20,-51],[-23,-54],[-26,-55],[-29,-57],[-32,-59],[-34.5,-58.5]] },
+  ];
+
+  const RIVER_QUESTIONS = RIVER_PATHS.map(r => {
+    const mid = r.coords[Math.floor(r.coords.length / 2)];
+    return { cat:'River', q:`Click anywhere along the ${r.name}`, ans:r.name, lat:mid[0], lng:mid[1], tol:200 };
+  });
 
   // ─── Category colors ─────────────────────────────────────────────────────────
   const CAT_BADGE_CLASS = {
@@ -587,6 +595,7 @@
       updateBorderBtn();
     }
     updatePolygons();
+    updatePaths();
     restartQuiz();
   }
 
@@ -608,6 +617,10 @@
     globe
       .polygonsData(data)
       .polygonStrokeColor(() => bordersOn ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0)');
+  }
+
+  function updatePaths() {
+    globe.pathsData(currentMode === 'River' ? RIVER_PATHS : []);
   }
 
   function polygonFill(d) {
@@ -637,6 +650,12 @@
       .pointLabel(() => '')
       .onGlobeClick(({ lat, lng }) => { if (!hasAnswered) handleAnswer(lat, lng); })
       .onPolygonClick((poly, evt, { lat, lng }) => { if (!hasAnswered) handleAnswer(lat, lng); })
+      .pathsData([])
+      .pathPoints(d => d.coords)
+      .pathColor(() => 'rgba(56,189,248,0.75)')
+      .pathStroke(0.6)
+      .pathAltitude(0.001)
+      .pathLabel(() => '')
       (document.getElementById('globe-container'));
 
     const ctrl = globe.controls();
@@ -674,7 +693,10 @@
 
   // ─── Quiz ─────────────────────────────────────────────────────────────────────
   function restartQuiz() {
-    const pool = currentMode === 'All' ? ALL_QUESTIONS : ALL_QUESTIONS.filter(q => q.cat === currentMode);
+    const full = [...ALL_QUESTIONS, ...RIVER_QUESTIONS];
+    const pool = currentMode === 'All' ? full
+               : currentMode === 'River' ? RIVER_QUESTIONS
+               : ALL_QUESTIONS.filter(q => q.cat === currentMode);
     questions = shuffle(pool).slice(0, Math.min(20, pool.length));
     current = 0; score = 0; streak = 0;
     document.getElementById('hud-total').textContent = questions.length;
@@ -718,25 +740,43 @@
   function handleAnswer(lat, lng) {
     hasAnswered = true;
     const q = questions[current];
+    let dist, markerLat = q.lat, markerLng = q.lng;
+
+    if (q.cat === 'River') {
+      const path = RIVER_PATHS.find(r => r.name === q.ans);
+      if (path) {
+        let minDist = Infinity;
+        path.coords.forEach(([clat, clng]) => {
+          const d = km(lat, lng, clat, clng);
+          if (d < minDist) { minDist = d; markerLat = clat; markerLng = clng; }
+        });
+        dist = minDist;
+      } else {
+        dist = km(lat, lng, q.lat, q.lng);
+      }
+    } else {
+      dist = km(lat, lng, q.lat, q.lng);
+    }
+
     const tol = q.tol || 300;
-    const dist = km(lat, lng, q.lat, q.lng);
     const correct = dist < tol;
 
     if (correct) { score++; streak++; } else { streak = 0; }
 
     globe.pointsData([
       { lat, lng, color: correct ? '#4ade80' : '#f87171', alt: 0.025, r: 0.45 },
-      { lat: q.lat, lng: q.lng, color: '#facc15', alt: 0.025, r: 0.5 },
+      { lat: markerLat, lng: markerLng, color: '#facc15', alt: 0.025, r: 0.5 },
     ]);
-    globe.pointOfView({ lat: q.lat, lng: q.lng, altitude: 1.6 }, 900);
+    globe.pointOfView({ lat: markerLat, lng: markerLng, altitude: 1.6 }, 900);
 
     const chip = document.getElementById('chip');
     chip.className = 'chip ' + (correct ? 'ok' : 'bad');
     chip.textContent = correct ? '✓' : '✗';
     document.getElementById('result-main').textContent = correct ? `Correct — ${q.ans}!` : `That's ${q.ans}`;
+    const isRiver = q.cat === 'River';
     document.getElementById('result-detail').textContent = correct
-      ? `You were ${fmt(dist)} away. Yellow dot = exact location.`
-      : `You clicked ${fmt(dist)} away. Yellow dot shows the correct location.`;
+      ? `You were ${fmt(dist)} away. ${isRiver ? 'Blue line = river path.' : 'Yellow dot = exact location.'}`
+      : `You clicked ${fmt(dist)} away. ${isRiver ? 'Blue line shows the river.' : 'Yellow dot shows the correct location.'}`;
 
     document.getElementById('click-hint').style.display = 'none';
     document.getElementById('skip-btn').style.display = 'none';
