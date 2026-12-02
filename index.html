@@ -552,6 +552,15 @@
     return { cat:'River', q:`Click anywhere along the ${r.name}`, ans:r.name, lat:mid[0], lng:mid[1], tol:200 };
   });
 
+  // Arc segments: each river is broken into consecutive waypoint-to-waypoint arcs
+  const RIVER_ARCS = RIVER_PATHS.flatMap(river =>
+    river.coords.slice(0, -1).map((pt, i) => ({
+      name: river.name,
+      sLat: pt[0], sLng: pt[1],
+      eLat: river.coords[i+1][0], eLng: river.coords[i+1][1],
+    }))
+  );
+
   // ─── Category colors ─────────────────────────────────────────────────────────
   const CAT_BADGE_CLASS = {
     'Capital':  'badge-Capital',
@@ -620,7 +629,7 @@
   }
 
   function updatePaths() {
-    globe.pathsData(currentMode === 'River' ? RIVER_PATHS : []);
+    globe.arcsData(currentMode === 'River' ? RIVER_ARCS : []);
   }
 
   function polygonFill(d) {
@@ -650,11 +659,14 @@
       .pointLabel(() => '')
       .onGlobeClick(({ lat, lng }) => { if (!hasAnswered) handleAnswer(lat, lng); })
       .onPolygonClick((poly, evt, { lat, lng }) => { if (!hasAnswered) handleAnswer(lat, lng); })
-      .pathsData([])
-      .pathPoints(d => d.coords.map(([lat, lng]) => [lat, lng, 0.005]))
-      .pathColor(() => 'rgba(56,189,248,0.85)')
-      .pathStroke(1.0)
-      .pathLabel(() => '')
+      .arcsData([])
+      .arcStartLat(d => d.sLat).arcStartLng(d => d.sLng)
+      .arcEndLat(d => d.eLat).arcEndLng(d => d.eLng)
+      .arcColor(() => '#38bdf8')
+      .arcAltitude(0.005)
+      .arcStroke(0.3)
+      .arcTransitionDuration(0)
+      .onArcClick((arc, evt, { lat, lng }) => { if (!hasAnswered) handleAnswer(lat, lng); })
       (document.getElementById('globe-container'));
 
     const ctrl = globe.controls();
