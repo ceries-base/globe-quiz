@@ -651,10 +651,9 @@
       .onGlobeClick(({ lat, lng }) => { if (!hasAnswered) handleAnswer(lat, lng); })
       .onPolygonClick((poly, evt, { lat, lng }) => { if (!hasAnswered) handleAnswer(lat, lng); })
       .pathsData([])
-      .pathPoints(d => d.coords)
-      .pathColor(() => 'rgba(56,189,248,0.75)')
-      .pathStroke(0.6)
-      .pathAltitude(0.001)
+      .pathPoints(d => d.coords.map(([lat, lng]) => [lat, lng, 0.005]))
+      .pathColor(() => 'rgba(56,189,248,0.85)')
+      .pathStroke(1.0)
       .pathLabel(() => '')
       (document.getElementById('globe-container'));
 
